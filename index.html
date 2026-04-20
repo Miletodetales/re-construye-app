@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Re-Construye — App</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --verde: #1a4a40;
+    --verde-claro: #2d6b5e;
+    --verde-menta: #4a9b87;
+    --crema: #f0ede6;
+    --blanco: #fafaf8;
+    --gris: #8a9090;
+    --naranja: #e85d26;
+    --amarillo: #f5c842;
+    --azul: #3a7bd5;
+    --rojo: #d94040;
+    --sombra: 0 4px 24px rgba(26,74,64,0.13);
+    --radius: 18px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family:'DM Sans',sans-serif;
+    background:#c8d8c8;
+    display:flex; justify-content:center; align-items:center;
+    min-height:100vh; padding:20px;
+  }
+  .phone {
+    width:390px; height:844px;
+    background:var(--blanco);
+    border-radius:50px;
+    box-shadow:0 30px 80px rgba(0,0,0,0.25), inset 0 0 0 2px rgba(255,255,255,0.8);
+    overflow:hidden; position:relative; display:flex; flex-direction:column;
+  }
+  .status-bar {
+    background:var(--verde); padding:14px 28px 8px;
+    display:flex; justify-content:space-between; align-items:center; flex-shrink:0;
+  }
+  .status-time { color:white; font-size:15px; font-weight:600; font-family:'Syne',sans-serif; }
+  .status-icons { display:flex; gap:6px; align-items:center; }
+  .status-icons span { color:white; font-size:12px; }
+  .screen { display:none; flex-direction:column; flex:1; overflow:hidden; }
+  .screen.active { display:flex; }
+
+  /* ===== SPLASH ===== */
+  #splash {
+    background:linear-gradient(160deg, var(--verde) 0%, var(--verde-claro) 60%, var(--verde-menta) 100%);
+    justify-content:center; align-items:center; gap:20px;
+  }
+  .splash-logo {
+    width:90px; height:90px;
+    background:rgba(255,255,255,0.12);
+    border-radius:28px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:44px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.2);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+  .splash-title { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; color:white; letter-spacing:-1px; }
+  .splash-sub { color:rgba(255,255,255,0.7); font-size:14px; letter-spacing:2px; text-transform:uppercase; }
+  .splash-loader {
+    width:120px; height:3px; background:rgba(255,255,255,0.2); border-radius:4px; margin-top:30px; overflow:hidden;
+  }
+  .splash-loader-bar {
+    height:100%; background:white; border-radius:4px;
+    animation:load 2.5s ease-in-out forwards;
+  }
+  @keyframes load { from{width:0%} to{width:100%} }
+  .splash-tagline { color:rgba(255,255,255,0.6); font-size:13px; font-style:italic; }
+
+  /* ===== MAPA ===== */
+  #mapa { background:var(--blanco); }
+  .map-header {
+    background:var(--verde); padding:16px 20px 12px;
+    display:flex; justify-content:space-between; align-items:center; flex-shrink:0;
+  }
+  .map-header-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; color:white; }
+  .map-header-btn {
+    background:rgba(255,255,255,0.15); border:none; color:white;
+    padding:7px 14px; border-radius:20px; font-size:13px; cursor:pointer;
+    font-family:'DM Sans',sans-serif;
+  }
+  .map-container {
+    flex:1; position:relative; overflow:hidden;
+    background:linear-gradient(180deg, #e8f0e8 0%, #d5e8d5 100%);
+  }
+  /* Calles simuladas */
+  .map-bg { position:absolute; inset:0; }
+  .map-bg svg { width:100%; height:100%; }
+  /* Pins */
+  .pin {
+    position:absolute; width:32px; height:32px;
+    border-radius:50% 50% 50% 0; transform:rotate(-45deg);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,0.3);
+    border:2px solid white; transition:transform 0.2s;
+  }
+  .pin:hover { transform:rotate(-45deg) scale(1.2); }
+  .pin span { transform:rotate(45deg); font-size:14px; }
+  .pin.urgente { background:var(--rojo); }
+  .pin.pendiente { background:var(--amarillo); }
+  .pin.progreso { background:var(--azul); }
+  .pin.resuelto { background:var(--verde-menta); }
+  /* Popup mapa */
+  .map-popup {
+    position:absolute; background:white; border-radius:12px;
+    padding:12px 14px; min-width:160px;
+    box-shadow:0 6px 24px rgba(0,0,0,0.18);
+    display:none; z-index:10;
+    border-left:4px solid var(--verde);
+  }
+  .map-popup.show { display:block; }
+  .popup-titulo { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; color:var(--verde); margin-bottom:4px; }
+  .popup-tipo { font-size:11px; color:var(--gris); margin-bottom:6px; }
+  .popup-estado { font-size:11px; font-weight:600; padding:3px 8px; border-radius:20px; display:inline-block; }
+  .popup-estado.pendiente { background:#fff8e1; color:#b7860d; }
+  .popup-estado.progreso { background:#e3f0ff; color:#1a5cb8; }
+  .popup-estado.resuelto { background:#e6f7f2; color:#1a7a5e; }
+  .popup-estado.urgente { background:#ffe8e8; color:#c0392b; }
+  /* Leyenda */
+  .map-legend {
+    position:absolute; bottom:16px; left:16px;
+    background:white; border-radius:12px; padding:10px 14px;
+    box-shadow:var(--sombra); font-size:11px;
+  }
+  .legend-item { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+  .legend-item:last-child { margin-bottom:0; }
+  .legend-dot { width:10px; height:10px; border-radius:50%; }
+  /* Stats barra */
+  .map-stats {
+    background:var(--verde); padding:8px 20px;
+    display:flex; justify-content:space-around; flex-shrink:0;
+  }
+  .stat-item { text-align:center; }
+  .stat-num { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; color:white; }
+  .stat-lbl { font-size:10px; color:rgba(255,255,255,0.6); text-transform:uppercase; letter-spacing:0.5px; }
+
+  /* ===== INCIDENCIAS ===== */
+  #incidencias { background:#f5f7f5; }
+  .list-header {
+    background:var(--verde); padding:16px 20px 12px; flex-shrink:0;
+  }
+  .list-header-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; color:white; margin-bottom:10px; }
+  .tabs { display:flex; gap:8px; }
+  .tab-btn {
+    background:rgba(255,255,255,0.15); border:none; color:rgba(255,255,255,0.7);
+    padding:6px 14px; border-radius:20px; font-size:12px; cursor:pointer;
+    font-family:'DM Sans',sans-serif; transition:all 0.2s;
+  }
+  .tab-btn.active { background:white; color:var(--verde); font-weight:600; }
+  .list-scroll { flex:1; overflow-y:auto; padding:12px 16px; }
+  .inc-card {
+    background:white; border-radius:14px; padding:14px;
+    margin-bottom:10px; box-shadow:0 2px 8px rgba(0,0,0,0.06);
+    display:flex; gap:12px; align-items:flex-start;
+  }
+  .inc-icon {
+    width:42px; height:42px; border-radius:12px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px; flex-shrink:0;
+  }
+  .inc-icon.rojo { background:#ffe8e8; }
+  .inc-icon.azul { background:#e3f0ff; }
+  .inc-icon.amarillo { background:#fff8e1; }
+  .inc-icon.verde { background:#e6f7f2; }
+  .inc-info { flex:1; }
+  .inc-titulo { font-family:'Syne',sans-serif; font-size:13px; font-weight:700; color:#1a2a1a; margin-bottom:2px; }
+  .inc-dir { font-size:11px; color:var(--gris); margin-bottom:6px; }
+  .inc-empresa { font-size:11px; color:var(--verde-claro); font-weight:500; }
+  .inc-bar { height:4px; background:#eee; border-radius:4px; margin-top:8px; overflow:hidden; }
+  .inc-bar-fill { height:100%; border-radius:4px; }
+  .inc-bar-fill.rojo { background:var(--rojo); }
+  .inc-bar-fill.azul { background:var(--azul); }
+  .inc-bar-fill.verde { background:var(--verde-menta); }
+  .inc-badge {
+    font-size:10px; font-weight:600; padding:3px 8px; border-radius:20px; flex-shrink:0; align-self:flex-start;
+  }
+  .badge-urgente { background:#ffe8e8; color:#c0392b; }
+  .badge-progreso { background:#e3f0ff; color:#1a5cb8; }
+  .badge-resuelto { background:#e6f7f2; color:#1a7a5e; }
+  .badge-pendiente { background:#fff8e1; color:#b7860d; }
+
+  /* ===== REPORTAR ===== */
+  #reportar { background:#f5f7f5; }
+  .report-header {
+    background:var(--verde); padding:16px 20px; flex-shrink:0;
+  }
+  .report-header-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; color:white; }
+  .report-header-sub { font-size:12px; color:rgba(255,255,255,0.6); margin-top:2px; }
+  .report-scroll { flex:1; overflow-y:auto; padding:16px; }
+  .form-section { margin-bottom:18px; }
+  .form-label { font-size:12px; font-weight:600; color:var(--verde); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; display:block; }
+  .photo-upload {
+    background:white; border:2px dashed #c8d8c8; border-radius:14px;
+    height:100px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:6px;
+    cursor:pointer; color:var(--gris); font-size:13px;
+  }
+  .photo-upload span { font-size:28px; }
+  .tipo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tipo-btn {
+    background:white; border:2px solid #e8ede8; border-radius:12px;
+    padding:10px 6px; text-align:center; cursor:pointer; transition:all 0.2s;
+    font-size:11px; color:#444;
+  }
+  .tipo-btn .tipo-ico { font-size:22px; margin-bottom:4px; display:block; }
+  .tipo-btn.selected { border-color:var(--verde-menta); background:#e6f7f2; color:var(--verde); font-weight:600; }
+  .form-input {
+    width:100%; background:white; border:2px solid #e8ede8; border-radius:12px;
+    padding:12px 14px; font-family:'DM Sans',sans-serif; font-size:14px;
+    color:#1a2a1a; resize:none; outline:none; transition:border 0.2s;
+  }
+  .form-input:focus { border-color:var(--verde-menta); }
+  .urgencia-row { display:flex; gap:8px; }
+  .urgencia-btn {
+    flex:1; background:white; border:2px solid #e8ede8; border-radius:12px;
+    padding:10px; text-align:center; cursor:pointer; font-size:12px;
+    transition:all 0.2s;
+  }
+  .urgencia-btn.selected { border-color:var(--rojo); background:#ffe8e8; color:var(--rojo); font-weight:600; }
+  .submit-btn {
+    width:100%; background:linear-gradient(135deg, var(--verde), var(--verde-menta));
+    border:none; color:white; padding:16px;
+    border-radius:14px; font-family:'Syne',sans-serif; font-size:16px; font-weight:700;
+    cursor:pointer; letter-spacing:0.5px; box-shadow:0 4px 16px rgba(26,74,64,0.3);
+    transition:transform 0.1s;
+  }
+  .submit-btn:active { transform:scale(0.98); }
+
+  /* ===== PERFIL ===== */
+  #perfil { background:#f5f7f5; overflow-y:auto; }
+  .perfil-header {
+    background:linear-gradient(160deg, var(--verde), var(--verde-menta));
+    padding:24px 20px 32px; flex-shrink:0; position:relative;
+  }
+  .perfil-avatar {
+    width:70px; height:70px; border-radius:50%; background:rgba(255,255,255,0.2);
+    display:flex; align-items:center; justify-content:center; font-size:32px;
+    border:3px solid rgba(255,255,255,0.5); margin-bottom:10px;
+  }
+  .perfil-nombre { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; color:white; }
+  .perfil-zona { font-size:13px; color:rgba(255,255,255,0.7); margin-top:2px; }
+  .perfil-nivel {
+    position:absolute; top:24px; right:20px;
+    background:rgba(255,255,255,0.15); border-radius:12px; padding:8px 12px; text-align:center;
+  }
+  .nivel-num { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; color:white; }
+  .nivel-lbl { font-size:10px; color:rgba(255,255,255,0.7); text-transform:uppercase; }
+  .perfil-stats {
+    display:flex; background:white; margin:0 16px; border-radius:14px;
+    margin-top:-16px; box-shadow:var(--sombra); overflow:hidden;
+  }
+  .p-stat { flex:1; padding:14px 10px; text-align:center; border-right:1px solid #f0f0f0; }
+  .p-stat:last-child { border-right:none; }
+  .p-stat-num { font-family:'Syne',sans-serif; font-size:18px; font-weight:700; color:var(--verde); }
+  .p-stat-lbl { font-size:10px; color:var(--gris); text-transform:uppercase; margin-top:2px; }
+  .logros-section { padding:16px; }
+  .section-title { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; color:var(--verde); margin-bottom:10px; }
+  .logros-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .logro {
+    background:white; border-radius:12px; padding:12px 8px; text-align:center;
+    box-shadow:0 2px 6px rgba(0,0,0,0.06);
+  }
+  .logro-ico { font-size:24px; margin-bottom:4px; }
+  .logro-name { font-size:10px; color:#444; font-weight:500; }
+  .config-item {
+    background:white; border-radius:12px; padding:14px 16px;
+    display:flex; align-items:center; gap:12px; margin-bottom:8px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.04); cursor:pointer;
+  }
+  .config-ico { font-size:20px; width:30px; }
+  .config-txt { flex:1; font-size:13px; color:#1a2a1a; font-weight:500; }
+  .config-arrow { color:var(--gris); font-size:16px; }
+
+  /* ===== SUCCESS ===== */
+  #success {
+    background:linear-gradient(160deg, var(--verde) 0%, var(--verde-menta) 100%);
+    justify-content:center; align-items:center; padding:30px; text-align:center;
+  }
+  .success-check {
+    width:90px; height:90px; border-radius:50%;
+    background:rgba(255,255,255,0.2); display:flex;
+    align-items:center; justify-content:center; font-size:44px;
+    margin-bottom:20px; border:3px solid rgba(255,255,255,0.4);
+  }
+  .success-title { font-family:'Syne',sans-serif; font-size:26px; font-weight:800; color:white; margin-bottom:10px; }
+  .success-sub { color:rgba(255,255,255,0.75); font-size:14px; line-height:1.5; margin-bottom:6px; }
+  .success-id { color:rgba(255,255,255,0.5); font-size:12px; margin-bottom:30px; }
+  .success-btn {
+    background:white; color:var(--verde); border:none;
+    padding:14px 32px; border-radius:30px;
+    font-family:'Syne',sans-serif; font-size:15px; font-weight:700;
+    cursor:pointer; box-shadow:0 4px 20px rgba(0,0,0,0.2);
+  }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    background:white; border-top:1px solid #eaeaea;
+    display:flex; padding:8px 0 4px; flex-shrink:0;
+    box-shadow:0 -4px 16px rgba(0,0,0,0.06);
+  }
+  .nav-item {
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    gap:3px; cursor:pointer; padding:4px 0; transition:all 0.2s;
+  }
+  .nav-ico { font-size:22px; }
+  .nav-lbl { font-size:10px; color:var(--gris); }
+  .nav-item.active .nav-lbl { color:var(--verde); font-weight:600; }
+  .nav-item.active .nav-ico { filter:none; transform:translateY(-2px); }
+  .nav-dot {
+    width:4px; height:4px; border-radius:50%;
+    background:var(--verde); margin-top:2px;
+    display:none;
+  }
+  .nav-item.active .nav-dot { display:block; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="status-bar">
+    <span class="status-time">9:41</span>
+    <div class="status-icons">
+      <span>▲▲▲</span>
+      <span>WiFi</span>
+      <span>🔋</span>
+    </div>
+  </div>
+
+  <!-- SPLASH -->
+  <div class="screen active" id="splash">
+    <div class="splash-logo">🏗️</div>
+    <div class="splash-title">Re-Construye</div>
+    <div class="splash-sub">Ceuta · Ciudad Participativa</div>
+    <div class="splash-loader"><div class="splash-loader-bar"></div></div>
+    <div class="splash-tagline">Reporta · Conecta · Mejora</div>
+  </div>
+
+  <!-- MAPA -->
+  <div class="screen" id="mapa">
+    <div class="map-header">
+      <span class="map-header-title">🗺️ Mapa de Ceuta</span>
+      <button class="map-header-btn">+ Reportar</button>
+    </div>
+    <div class="map-stats">
+      <div class="stat-item"><div class="stat-num">47</div><div class="stat-lbl">Total</div></div>
+      <div class="stat-item"><div class="stat-num">12</div><div class="stat-lbl">Urgentes</div></div>
+      <div class="stat-item"><div class="stat-num">23</div><div class="stat-lbl">En curso</div></div>
+      <div class="stat-item"><div class="stat-num">31</div><div class="stat-lbl">Resueltos</div></div>
+    </div>
+    <div class="map-container">
+      <div class="map-bg">
+        <svg viewBox="0 0 390 480" xmlns="http://www.w3.org/2000/svg">
+          <rect width="390" height="480" fill="#d8ecd8"/>
+          <!-- Zonas verdes -->
+          <rect x="30" y="40" width="80" height="60" rx="8" fill="#c2dcc2"/>
+          <rect x="260" y="300" width="70" height="80" rx="8" fill="#c2dcc2"/>
+          <!-- Calles principales -->
+          <line x1="0" y1="120" x2="390" y2="120" stroke="white" stroke-width="12"/>
+          <line x1="0" y1="240" x2="390" y2="240" stroke="white" stroke-width="10"/>
+          <line x1="0" y1="360" x2="390" y2="360" stroke="white" stroke-width="8"/>
+          <line x1="80" y1="0" x2="80" y2="480" stroke="white" stroke-width="10"/>
+          <line x1="200" y1="0" x2="200" y2="480" stroke="white" stroke-width="12"/>
+          <line x1="310" y1="0" x2="310" y2="480" stroke="white" stroke-width="8"/>
+          <!-- Calles secundarias -->
+          <line x1="0" y1="180" x2="390" y2="180" stroke="white" stroke-width="5"/>
+          <line x1="0" y1="300" x2="390" y2="300" stroke="white" stroke-width="5"/>
+          <line x1="140" y1="0" x2="140" y2="480" stroke="white" stroke-width="5"/>
+          <line x1="260" y1="0" x2="260" y2="480" stroke="white" stroke-width="5"/>
+          <!-- Manzanas -->
+          <rect x="90" y="130" width="40" height="40" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="150" y="130" width="40" height="40" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="210" y="130" width="40" height="40" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="90" y="200" width="40" height="30" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="210" y="200" width="40" height="30" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="90" y="260" width="40" height="30" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="150" y="260" width="40" height="30" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="320" y="130" width="50" height="40" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <rect x="320" y="200" width="50" height="30" rx="4" fill="#cce0cc" opacity="0.7"/>
+          <!-- Labels calles -->
+          <text x="195" y="115" font-size="9" fill="#888" text-anchor="middle">Av. Principal</text>
+          <text x="75" y="235" font-size="8" fill="#888" text-anchor="middle" transform="rotate(-90,75,235)">C/ Real</text>
+        </svg>
+      </div>
+      <!-- Pins -->
+      <div class="pin urgente" style="left:33%;top:28%" onclick="showPopup(this,'Bache peligroso','Pavimento','urgente')"><span>🔴</span></div>
+      <div class="pin progreso" style="left:55%;top:45%" onclick="showPopup(this,'Farola fundida','Alumbrado','progreso')"><span>🔵</span></div>
+      <div class="pin pendiente" style="left:22%;top:55%" onclick="showPopup(this,'Pintada muro','Vandalismo','pendiente')"><span>🟡</span></div>
+      <div class="pin resuelto" style="left:70%;top:30%" onclick="showPopup(this,'Semáforo roto','Señalización','resuelto')"><span>🟢</span></div>
+      <div class="pin urgente" style="left:45%;top:65%" onclick="showPopup(this,'Contenedor roto','Residuos','urgente')"><span>🔴</span></div>
+      <div class="pin progreso" style="left:78%;top:58%" onclick="showPopup(this,'Banco deteriorado','Mobiliario','progreso')"><span>🔵</span></div>
+      <div class="pin pendiente" style="left:15%;top:75%" onclick="showPopup(this,'Socavón acera','Pavimento','pendiente')"><span>🟡</span></div>
+
+      <!-- Popup -->
+      <div class="map-popup" id="mapPopup">
+        <div class="popup-titulo" id="popupTitulo"></div>
+        <div class="popup-tipo" id="popupTipo"></div>
+        <span class="popup-estado" id="popupEstado"></span>
+      </div>
+
+      <!-- Leyenda -->
+      <div class="map-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--rojo)"></div><span style="font-size:10px">Urgente</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--azul)"></div><span style="font-size:10px">En progreso</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--amarillo)"></div><span style="font-size:10px">Pendiente</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--verde-menta)"></div><span style="font-size:10px">Resuelto</span></div>
+      </div>
+    </div>
+
+    <div class="bottom-nav">
+      <div class="nav-item active" onclick="goTo('mapa');setNav(this)"><div class="nav-ico">🗺️</div><div class="nav-lbl">Mapa</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('incidencias');setNav(this)"><div class="nav-ico">📋</div><div class="nav-lbl">Incidencias</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('reportar');setNav(this)"><div class="nav-ico">📸</div><div class="nav-lbl">Reportar</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('perfil');setNav(this)"><div class="nav-ico">👤</div><div class="nav-lbl">Perfil</div><div class="nav-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- INCIDENCIAS -->
+  <div class="screen" id="incidencias">
+    <div class="list-header">
+      <div class="list-header-title">📋 Incidencias</div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="filterTab(this)">Todas</button>
+        <button class="tab-btn" onclick="filterTab(this)">Urgentes</button>
+        <button class="tab-btn" onclick="filterTab(this)">En curso</button>
+        <button class="tab-btn" onclick="filterTab(this)">Resueltas</button>
+      </div>
+    </div>
+    <div class="list-scroll">
+      <div class="inc-card">
+        <div class="inc-icon rojo">🕳️</div>
+        <div class="inc-info">
+          <div class="inc-titulo">Bache peligroso</div>
+          <div class="inc-dir">📍 Av. Principal, 34</div>
+          <div class="inc-empresa">🏢 Pavimentos Ceuta S.L.</div>
+          <div class="inc-bar"><div class="inc-bar-fill azul" style="width:40%"></div></div>
+        </div>
+        <span class="inc-badge badge-urgente">🔴 Urgente</span>
+      </div>
+      <div class="inc-card">
+        <div class="inc-icon azul">💡</div>
+        <div class="inc-info">
+          <div class="inc-titulo">Farola fundida</div>
+          <div class="inc-dir">📍 C/ Real, 12</div>
+          <div class="inc-empresa">🏢 Electra Norte Ceuta</div>
+          <div class="inc-bar"><div class="inc-bar-fill azul" style="width:65%"></div></div>
+        </div>
+        <span class="inc-badge badge-progreso">🔵 En curso</span>
+      </div>
+      <div class="inc-card">
+        <div class="inc-icon amarillo">🎨</div>
+        <div class="inc-info">
+          <div class="inc-titulo">Pintada en muro</div>
+          <div class="inc-dir">📍 Plaza Los Reyes</div>
+          <div class="inc-empresa">🏢 Servicios Urbanos Ceuta</div>
+          <div class="inc-bar"><div class="inc-bar-fill azul" style="width:10%"></div></div>
+        </div>
+        <span class="inc-badge badge-pendiente">🟡 Pendiente</span>
+      </div>
+      <div class="inc-card">
+        <div class="inc-icon verde">🚦</div>
+        <div class="inc-info">
+          <div class="inc-titulo">Semáforo reparado</div>
+          <div class="inc-dir">📍 C/ Independencia, 8</div>
+          <div class="inc-empresa">🏢 Vialidad Municipal</div>
+          <div class="inc-bar"><div class="inc-bar-fill verde" style="width:100%"></div></div>
+        </div>
+        <span class="inc-badge badge-resuelto">🟢 Resuelto</span>
+      </div>
+      <div class="inc-card">
+        <div class="inc-icon rojo">🗑️</div>
+        <div class="inc-info">
+          <div class="inc-titulo">Contenedor roto</div>
+          <div class="inc-dir">📍 Barrio del Príncipe</div>
+          <div class="inc-empresa">🏢 Gestión de Residuos Ceuta</div>
+          <div class="inc-bar"><div class="inc-bar-fill azul" style="width:25%"></div></div>
+        </div>
+        <span class="inc-badge badge-urgente">🔴 Urgente</span>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('mapa');setNav(this)"><div class="nav-ico">🗺️</div><div class="nav-lbl">Mapa</div><div class="nav-dot"></div></div>
+      <div class="nav-item active" onclick="goTo('incidencias');setNav(this)"><div class="nav-ico">📋</div><div class="nav-lbl">Incidencias</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('reportar');setNav(this)"><div class="nav-ico">📸</div><div class="nav-lbl">Reportar</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('perfil');setNav(this)"><div class="nav-ico">👤</div><div class="nav-lbl">Perfil</div><div class="nav-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- REPORTAR -->
+  <div class="screen" id="reportar">
+    <div class="report-header">
+      <div class="report-header-title">📸 Nueva Incidencia</div>
+      <div class="report-header-sub">Ayuda a mejorar Ceuta reportando un problema</div>
+    </div>
+    <div class="report-scroll">
+      <div class="form-section">
+        <label class="form-label">📷 Foto del problema</label>
+        <div class="photo-upload"><span>📷</span>Toca para añadir foto</div>
+      </div>
+      <div class="form-section">
+        <label class="form-label">🏷️ Tipo de incidencia</label>
+        <div class="tipo-grid">
+          <div class="tipo-btn selected" onclick="selectTipo(this)"><span class="tipo-ico">🕳️</span>Pavimento</div>
+          <div class="tipo-btn" onclick="selectTipo(this)"><span class="tipo-ico">💡</span>Alumbrado</div>
+          <div class="tipo-btn" onclick="selectTipo(this)"><span class="tipo-ico">🎨</span>Vandalismo</div>
+          <div class="tipo-btn" onclick="selectTipo(this)"><span class="tipo-ico">🗑️</span>Residuos</div>
+          <div class="tipo-btn" onclick="selectTipo(this)"><span class="tipo-ico">🌳</span>Zonas verdes</div>
+          <div class="tipo-btn" onclick="selectTipo(this)"><span class="tipo-ico">🚧</span>Señalización</div>
+        </div>
+      </div>
+      <div class="form-section">
+        <label class="form-label">📝 Descripción</label>
+        <textarea class="form-input" rows="3" placeholder="Describe el problema brevemente..."></textarea>
+      </div>
+      <div class="form-section">
+        <label class="form-label">📍 Ubicación</label>
+        <input class="form-input" type="text" placeholder="Calle / Plaza / Barrio">
+      </div>
+      <div class="form-section">
+        <label class="form-label">⚠️ Nivel de urgencia</label>
+        <div class="urgencia-row">
+          <div class="urgencia-btn" onclick="selectUrgencia(this)">🟢 Baja</div>
+          <div class="urgencia-btn selected" onclick="selectUrgencia(this)">🟡 Media</div>
+          <div class="urgencia-btn" onclick="selectUrgencia(this)">🔴 Alta</div>
+        </div>
+      </div>
+      <button class="submit-btn" onclick="submitReport()">📤 Enviar Reporte</button>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('mapa');setNav(this)"><div class="nav-ico">🗺️</div><div class="nav-lbl">Mapa</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('incidencias');setNav(this)"><div class="nav-ico">📋</div><div class="nav-lbl">Incidencias</div><div class="nav-dot"></div></div>
+      <div class="nav-item active" onclick="goTo('reportar');setNav(this)"><div class="nav-ico">📸</div><div class="nav-lbl">Reportar</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('perfil');setNav(this)"><div class="nav-ico">👤</div><div class="nav-lbl">Perfil</div><div class="nav-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- PERFIL -->
+  <div class="screen" id="perfil">
+    <div class="perfil-header">
+      <div class="perfil-avatar">👤</div>
+      <div class="perfil-nombre">Vecino Activo</div>
+      <div class="perfil-zona">📍 Ceuta Centro</div>
+      <div class="perfil-nivel"><div class="nivel-num">7</div><div class="nivel-lbl">Nivel</div></div>
+    </div>
+    <div class="perfil-stats">
+      <div class="p-stat"><div class="p-stat-num">24</div><div class="p-stat-lbl">Reportes</div></div>
+      <div class="p-stat"><div class="p-stat-num">18</div><div class="p-stat-lbl">Resueltos</div></div>
+      <div class="p-stat"><div class="p-stat-num">340</div><div class="p-stat-lbl">Puntos</div></div>
+    </div>
+    <div class="logros-section">
+      <div class="section-title">🏆 Logros desbloqueados</div>
+      <div class="logros-grid">
+        <div class="logro"><div class="logro-ico">🌟</div><div class="logro-name">Primer Reporte</div></div>
+        <div class="logro"><div class="logro-ico">🔥</div><div class="logro-name">10 Reportes</div></div>
+        <div class="logro"><div class="logro-ico">🏙️</div><div class="logro-name">Guardián Urbano</div></div>
+        <div class="logro"><div class="logro-ico">⚡</div><div class="logro-name">Respuesta Rápida</div></div>
+        <div class="logro"><div class="logro-ico">🤝</div><div class="logro-name">Colaborador</div></div>
+        <div class="logro" style="opacity:0.4"><div class="logro-ico">👑</div><div class="logro-name">Leyenda</div></div>
+      </div>
+      <div class="section-title">⚙️ Configuración</div>
+      <div class="config-item"><span class="config-ico">🔔</span><span class="config-txt">Notificaciones</span><span class="config-arrow">›</span></div>
+      <div class="config-item"><span class="config-ico">🗺️</span><span class="config-txt">Mi zona de seguimiento</span><span class="config-arrow">›</span></div>
+      <div class="config-item"><span class="config-ico">📊</span><span class="config-txt">Mis estadísticas</span><span class="config-arrow">›</span></div>
+      <div class="config-item"><span class="config-ico">ℹ️</span><span class="config-txt">Sobre Re-Construye</span><span class="config-arrow">›</span></div>
+    </div>
+    <div class="bottom-nav">
+      <div class="nav-item" onclick="goTo('mapa');setNav(this)"><div class="nav-ico">🗺️</div><div class="nav-lbl">Mapa</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('incidencias');setNav(this)"><div class="nav-ico">📋</div><div class="nav-lbl">Incidencias</div><div class="nav-dot"></div></div>
+      <div class="nav-item" onclick="goTo('reportar');setNav(this)"><div class="nav-ico">📸</div><div class="nav-lbl">Reportar</div><div class="nav-dot"></div></div>
+      <div class="nav-item active" onclick="goTo('perfil');setNav(this)"><div class="nav-ico">👤</div><div class="nav-lbl">Perfil</div><div class="nav-dot"></div></div>
+    </div>
+  </div>
+
+  <!-- SUCCESS -->
+  <div class="screen" id="success">
+    <div class="success-check">✅</div>
+    <div class="success-title">¡Reporte enviado!</div>
+    <div class="success-sub">Tu incidencia ha sido registrada y será asignada a una empresa local en menos de 24h.</div>
+    <div class="success-sub">Gracias por mejorar tu ciudad.</div>
+    <div class="success-id">📋 Referencia: RC-2026-0847</div>
+    <button class="success-btn" onclick="goTo('mapa')">Ver en el mapa →</button>
+  </div>
+</div>
+
+<script>
+function goTo(screen) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screen).classList.add('active');
+  closePopup();
+}
+function setNav(el) {
+  el.closest('.bottom-nav').querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+}
+function showPopup(pin, titulo, tipo, estado) {
+  const popup = document.getElementById('mapPopup');
+  document.getElementById('popupTitulo').textContent = titulo;
+  document.getElementById('popupTipo').textContent = tipo;
+  const estadoEl = document.getElementById('popupEstado');
+  estadoEl.className = 'popup-estado ' + estado;
+  const labels = { pendiente:'🟡 Pendiente', progreso:'🔵 En progreso', resuelto:'🟢 Resuelto', urgente:'🔴 Urgente' };
+  estadoEl.textContent = labels[estado];
+  let left = parseFloat(pin.style.left) + 4;
+  let top = parseFloat(pin.style.top) - 28;
+  if (left > 45) left = left - 55;
+  popup.style.left = left + '%';
+  popup.style.top = (top - 5) + '%';
+  popup.classList.add('show');
+}
+function closePopup() {
+  document.getElementById('mapPopup').classList.remove('show');
+}
+function selectTipo(el) {
+  document.querySelectorAll('.tipo-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function selectUrgencia(el) {
+  document.querySelectorAll('.urgencia-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function filterTab(el) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+function submitReport() { goTo('success'); }
+setTimeout(() => {
+  if (document.getElementById('splash').classList.contains('active')) goTo('mapa');
+}, 2800);
+</script>
+</body>
+</html>
